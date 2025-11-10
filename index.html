@@ -36,6 +36,9 @@ nav a:hover{color:#764ba2}
 .positive{background:#48bb78;color:white}
 .negative{background:#f56565;color:white}
 .stats{margin-top:15px;font-size:0.9em;color:#666;line-height:1.8}
+.loading{text-align:center;padding:40px;color:#667eea;font-size:1.2em}
+.loading:after{content:'...';animation:dots 1.5s steps(4,end) infinite}
+@keyframes dots{0%,20%{content:''}40%{content:'.'}60%{content:'..'}80%,100%{content:'...'}}
 .feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:30px;margin-top:30px}
 .feature-card{text-align:center;padding:30px;background:#f7fafc;border-radius:15px;transition:transform 0.3s}
 .feature-card:hover{transform:translateY(-5px)}
@@ -104,7 +107,7 @@ nav a{margin-left:15px;font-size:0.9em}
 
 <section class="hero" id="home">
 <h2>Your Weekly Crypto Intelligence</h2>
-<p>Market analysis, token insights, and airdrop opportunities delivered every Monday</p>
+<p>Live market data, analysis, and airdrop opportunities delivered every Monday</p>
 <div class="cta-buttons">
 <a href="#pricing" class="btn btn-primary">Start Free Trial</a>
 <a href="#features" class="btn btn-secondary">Learn More</a>
@@ -115,42 +118,7 @@ nav a{margin-left:15px;font-size:0.9em}
 <div class="container">
 <h3>🔥 This Week's Top Cryptocurrencies</h3>
 <div class="grid" id="crypto-grid">
-<div class="card">
-<div class="card-header">
-<span class="card-title">Bitcoin</span>
-<span class="badge">BTC</span>
-</div>
-<div class="price">$106,284</div>
-<span class="change positive">+4.65%</span>
-<div class="stats">Market Cap: $2.12T<br>Volume: $71.34B<br>Rank: #1</div>
-</div>
-<div class="card">
-<div class="card-header">
-<span class="card-title">Ethereum</span>
-<span class="badge">ETH</span>
-</div>
-<div class="price">$3,621</div>
-<span class="change positive">+6.76%</span>
-<div class="stats">Market Cap: $437B<br>Volume: $32.19B<br>Rank: #2</div>
-</div>
-<div class="card">
-<div class="card-header">
-<span class="card-title">XRP</span>
-<span class="badge">XRP</span>
-</div>
-<div class="price">$2.53</div>
-<span class="change positive">+11.97%</span>
-<div class="stats">Market Cap: $152B<br>Volume: $4.64B<br>Rank: #4</div>
-</div>
-<div class="card">
-<div class="card-header">
-<span class="card-title">Solana</span>
-<span class="badge">SOL</span>
-</div>
-<div class="price">$169.09</div>
-<span class="change positive">+7.07%</span>
-<div class="stats">Market Cap: $93.71B<br>Volume: $5.53B<br>Rank: #6</div>
-</div>
+<div class="loading">Loading live prices</div>
 </div>
 </div>
 </section>
@@ -306,7 +274,7 @@ nav a{margin-left:15px;font-size:0.9em}
 <p style="margin-top:15px;font-size:0.9em;opacity:0.7">
 Not financial advice. Always do your own research. Cryptocurrency investments carry risk.
 </p>
-<p style="margin-top:10px;opacity:0.7">Updated: November 10, 2025</p>
+<p style="margin-top:10px;opacity:0.7" id="lastUpdate">Updated: Loading...</p>
 </footer>
 
 <div id="loginModal" class="modal">
@@ -337,6 +305,65 @@ By subscribing, you agree to our Terms of Service and Privacy Policy
 </div>
 
 <script>
+const COINGECKO_API = 'https://api.coingecko.com/api/v3';
+const coins = [
+  {id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin'},
+  {id: 'ethereum', symbol: 'ETH', name: 'Ethereum'},
+  {id: 'ripple', symbol: 'XRP', name: 'XRP'},
+  {id: 'solana', symbol: 'SOL', name: 'Solana'},
+  {id: 'binancecoin', symbol: 'BNB', name: 'BNB'},
+  {id: 'dogecoin', symbol: 'DOGE', name: 'Dogecoin'}
+];
+
+async function fetchCryptoPrices() {
+  const grid = document.getElementById('crypto-grid');
+  try {
+    const ids = coins.map(c => c.id).join(',');
+    const response = await fetch(`${COINGECKO_API}/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true&include_24hr_vol=true`);
+    const data = await response.json();
+    
+    grid.innerHTML = '';
+    coins.forEach(coin => {
+      const coinData = data[coin.id];
+      if (!coinData) return;
+      
+      const price = coinData.usd;
+      const change = coinData.usd_24h_change;
+      const marketCap = coinData.usd_market_cap;
+      const volume = coinData.usd_24h_vol;
+      const changeClass = change >= 0 ? 'positive' : 'negative';
+      const changeSign = change >= 0 ? '+' : '';
+      
+      const card = `
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">${coin.name}</span>
+            <span class="badge">${coin.symbol}</span>
+          </div>
+          <div class="price">$${price.toLocaleString('en-US', {maximumFractionDigits: 2})}</div>
+          <span class="change ${changeClass}">${changeSign}${change.toFixed(2)}%</span>
+          <div class="stats">
+            Market Cap: $${(marketCap / 1e9).toFixed(2)}B<br>
+            Volume: $${(volume / 1e9).toFixed(2)}B
+          </div>
+        </div>
+      `;
+      grid.innerHTML += card;
+    });
+    
+    document.getElementById('lastUpdate').textContent = `Updated: ${new Date().toLocaleString('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })}`;
+  } catch (error) {
+    console.error('Error fetching prices:', error);
+    grid.innerHTML = '<div class="loading" style="color:#f56565">Failed to load prices. Please refresh the page.</div>';
+  }
+}
+
 function openLoginModal() {
   document.getElementById('loginModal').classList.add('active');
 }
@@ -353,13 +380,11 @@ function handleLogin() {
   const email = document.getElementById('loginEmail').value;
   const password = document.getElementById('loginPassword').value;
   
-  if(!email || !password) {
+  if (!email || !password) {
     alert('Please enter both email and password');
     return;
   }
   
-  // TODO: Implement actual authentication
-  // For now, simulate login
   alert('Login functionality will be connected to your backend');
   closeModal('loginModal');
 }
@@ -368,39 +393,41 @@ function handleSubscribe() {
   const email = document.getElementById('subscribeEmail').value;
   const password = document.getElementById('subscribePassword').value;
   
-  if(!email || !password) {
+  if (!email || !password) {
     alert('Please enter both email and password');
     return;
   }
   
-  // TODO: Implement Lemon Squeezy checkout
-  // For now, show message
   alert('Subscription will be processed through Lemon Squeezy. Setting up payment gateway...');
   closeModal('subscribeModal');
 }
 
-// Close modal when clicking outside
 window.onclick = function(event) {
-  if(event.target.classList.contains('modal')) {
+  if (event.target.classList.contains('modal')) {
     event.target.classList.remove('active');
   }
 }
 
-// Smooth scrolling
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
   anchor.addEventListener('click', function (e) {
     const href = this.getAttribute('href');
-    if(href !== '#' && !this.hasAttribute('onclick')) {
+    if (href !== '#' && !this.hasAttribute('onclick')) {
       e.preventDefault();
       const target = document.querySelector(href);
-      if(target) {
+      if (target) {
         target.scrollIntoView({ behavior: 'smooth' });
       }
     }
   });
 });
 
-console.log('Crypto Weekly Platform loaded successfully');
+// Fetch prices on page load
+fetchCryptoPrices();
+
+// Update prices every 60 seconds
+setInterval(fetchCryptoPrices, 60000);
+
+console.log('Crypto Weekly Platform loaded with live prices');
 </script>
 </body>
 </html>
